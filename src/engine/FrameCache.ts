@@ -102,13 +102,35 @@ export class FrameCache {
 
     if (!anySuccess || this.disposed) return false;
 
-    // Decode opening window (first few sheets/frames)
-    const bootstrapAssets = Math.min(this.urls.length, this.manifest.mode === 'spritesheet' ? 6 : 24);
+    // Decode opening window (first 2 sheets or 8 frames) so page opens immediately
+    const bootstrapAssets = Math.min(this.urls.length, this.manifest.mode === 'spritesheet' ? 2 : 8);
     await Promise.all(
       Array.from({ length: bootstrapAssets }, (_, i) => this.ensureAsset(i)),
     );
 
+    if (targetCount < this.urls.length) {
+      void this.backgroundWarmRemaining(targetCount);
+    }
+
     return this.decoded.has(0);
+  }
+
+  private async backgroundWarmRemaining(startIdx: number): Promise<void> {
+    let cursor = startIdx;
+    const worker = async () => {
+      while (!this.disposed) {
+        const idx = cursor++;
+        if (idx >= this.urls.length) return;
+        if (this.decoded.has(idx) || this.inflight.has(idx) || this.failed.has(idx)) continue;
+        try {
+          const res = await fetch(this.urls[idx], { mode: 'cors' });
+          if (res.ok) await res.arrayBuffer();
+        } catch {
+          // Non-fatal
+        }
+      }
+    };
+    await Promise.all([worker(), worker()]);
   }
 
   /**

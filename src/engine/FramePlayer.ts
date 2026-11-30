@@ -135,7 +135,7 @@ export class FramePlayer {
         failed: false,
       });
 
-      const ok = await this.cache.warmInitial(1.0, (fraction) => {
+      const ok = await this.cache.warmInitial(0.18, (fraction) => {
         const pct = 0.06 + fraction * 0.86;
         this.options.onProgress?.({
           loadedRatio: pct,
