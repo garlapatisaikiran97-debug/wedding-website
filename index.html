@@ -8,6 +8,20 @@
       name="description"
       content="A cinematic wedding invitation for Rohit & Srushti in Rameswaram, Tamil Nadu — 10–11 December 2026."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Rohit & Srushti — Rameswaram | 10–11 December 2026" />
+    <meta
+      property="og:description"
+      content="With full hearts and our families' blessings, join us in Rameswaram, Tamil Nadu on 10–11 December 2026."
+    />
+    <meta property="og:image" content="/frames/poster.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Rohit & Srushti — Rameswaram | 10–11 December 2026" />
+    <meta
+      name="twitter:description"
+      content="A cinematic wedding invitation for Rohit & Srushti in Rameswaram, Tamil Nadu."
+    />
+    <meta name="twitter:image" content="/frames/poster.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -39,13 +53,31 @@
 
         <header class="site-header">
           <span class="header-place">A WEDDING IN RAMESWARAM</span>
-          <button
-            type="button"
-            id="open-details-header"
-            class="header-link"
-          >
-            THE CELEBRATIONS <span aria-hidden="true">↗</span>
-          </button>
+          <div class="header-actions">
+            <button
+              type="button"
+              id="sound-toggle"
+              class="header-link sound-toggle"
+              aria-pressed="false"
+              aria-label="Toggle ambient soundscape"
+            >
+              SOUND OFF
+            </button>
+            <button
+              type="button"
+              id="open-travel-header"
+              class="header-link"
+            >
+              TRAVEL &amp; STAY <span aria-hidden="true">↗</span>
+            </button>
+            <button
+              type="button"
+              id="open-details-header"
+              class="header-link"
+            >
+              THE CELEBRATIONS <span aria-hidden="true">↗</span>
+            </button>
+          </div>
         </header>
 
         <div id="copy-region" class="copy-region">
@@ -56,6 +88,7 @@
             aria-labelledby="ch1-title"
           >
             <div class="chapter-inner hero-inner">
+              <p id="guest-greeting" class="guest-greeting" hidden></p>
               <p class="eyebrow">WITH FULL HEARTS &amp; OUR FAMILIES’ BLESSINGS</p>
               <h1 id="ch1-title" class="hero-title">
                 <span>Rohit</span>
@@ -236,7 +269,69 @@
           <button type="button" id="save-date" class="outline-button">
             Save the dates <span aria-hidden="true">↗</span>
           </button>
+          <button type="button" id="details-to-travel" class="outline-button">
+            Travel &amp; stay <span aria-hidden="true">↗</span>
+          </button>
           <button type="button" id="details-to-rsvp" class="rsvp-button">
+            Share your RSVP <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Travel, Stay & Dress Code Modal -->
+    <dialog id="travel-dialog" class="editorial-dialog details-dialog" aria-labelledby="travel-title">
+      <div class="dialog-panel">
+        <button type="button" class="dialog-close" aria-label="Close travel and stay guide">×</button>
+        <p class="dialog-eyebrow">RAMESWARAM · TAMIL NADU</p>
+        <h2 id="travel-title" class="dialog-title">Getting there <em>with ease.</em></h2>
+        <p class="dialog-intro">
+          Everything you need for an unhurried coastal weekend across the Pamban Bridge.
+        </p>
+
+        <div class="travel-list">
+          <article class="travel-row">
+            <span class="event-time">ARRIVAL</span>
+            <div>
+              <h3 class="event-title">By Air &amp; Rail</h3>
+              <p class="event-note">
+                Madurai Airport (IXM) is a scenic 3-hour drive from Rameswaram; airport transfers
+                will be coordinated for arriving guests. Rameswaram Railway Station (RMM) is
+                12 minutes from the venues.
+              </p>
+            </div>
+          </article>
+
+          <article class="travel-row">
+            <span class="event-time">STAYS</span>
+            <div>
+              <h3 class="event-title">Recommended Accommodations</h3>
+              <p class="event-note">
+                Reserved guest blocks are held at <strong>The Seaside Heritage Villa</strong> and
+                <strong>Courtyard Residency, Rameswaram</strong>. Mention <em>Rohit &amp; Srushti</em>
+                when confirming your arrival.
+              </p>
+            </div>
+          </article>
+
+          <article class="travel-row">
+            <span class="event-time">ATTIRE</span>
+            <div>
+              <h3 class="event-title">What to Wear</h3>
+              <p class="event-note">
+                <strong>Haldi:</strong> Sunlit yellows &amp; breathable linens ·
+                <strong>Sangeet:</strong> Festive evening silhouettes ·
+                <strong>Ceremony:</strong> Traditional silks &amp; coastal-friendly finery.
+              </p>
+            </div>
+          </article>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" id="travel-to-details" class="outline-button">
+            View schedule <span aria-hidden="true">↗</span>
+          </button>
+          <button type="button" id="travel-to-rsvp" class="rsvp-button">
             Share your RSVP <span aria-hidden="true">↗</span>
           </button>
         </div>

@@ -1,4 +1,5 @@
 import './styles/main.css';
+import { AmbientScore } from './audio/AmbientScore';
 import { WEDDING_DATA } from './data/wedding';
 import { FramePlayer } from './engine/FramePlayer';
 import { computeSkylineClipPath } from './engine/SkylineMask';
@@ -36,8 +37,27 @@ function main(): void {
   const nextLabelEl = document.getElementById('next-chapter-label') as HTMLElement;
   const nextArrowEl = document.getElementById('next-chapter-arrow') as HTMLElement;
 
-  const dialogs = new DialogController(prefersReducedMotion);
+  const guestParam = new URLSearchParams(window.location.search).get('guest')?.trim().slice(0, 60) || null;
+  const guestGreetingEl = document.getElementById('guest-greeting');
+  if (guestParam && guestGreetingEl) {
+    guestGreetingEl.textContent = `A personal invitation for ${guestParam}`;
+    guestGreetingEl.hidden = false;
+  }
 
+  const dialogs = new DialogController(prefersReducedMotion, guestParam);
+  const ambient = new AmbientScore();
+  const soundToggleBtn = document.getElementById('sound-toggle') as HTMLButtonElement | null;
+
+  soundToggleBtn?.addEventListener('click', () => {
+    void ambient.toggle().then((isPlaying) => {
+      soundToggleBtn.setAttribute('aria-pressed', String(isPlaying));
+      soundToggleBtn.textContent = isPlaying ? 'SOUND ON' : 'SOUND OFF';
+    });
+  });
+
+  document
+    .getElementById('open-travel-header')
+    ?.addEventListener('click', (e) => dialogs.openTravel(e.currentTarget as HTMLElement));
   document
     .getElementById('open-details-header')
     ?.addEventListener('click', (e) => dialogs.openDetails(e.currentTarget as HTMLElement));
@@ -299,6 +319,7 @@ function main(): void {
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('resize', onResize);
+    ambient.dispose();
     player.dispose();
   });
 

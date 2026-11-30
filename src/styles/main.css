@@ -169,9 +169,15 @@ textarea {
   opacity: 0.9;
 }
 
+.header-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(14px, 2.5vw, 24px);
+}
+
 .header-link {
   pointer-events: auto;
-  margin-left: auto;
   background: transparent;
   border: 0;
   padding: 6px 0;
@@ -183,6 +189,17 @@ textarea {
   color: #f5ebd8;
   border-bottom: 1px solid rgba(208, 176, 122, 0.45);
   transition: color 200ms ease, border-color 200ms ease;
+}
+
+.sound-toggle {
+  border-bottom-color: rgba(245, 235, 216, 0.25);
+  opacity: 0.85;
+}
+
+.sound-toggle[aria-pressed='true'] {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+  opacity: 1;
 }
 
 .header-link:hover,
@@ -297,6 +314,14 @@ textarea {
 }
 
 /* Chapter 01 Hero (Dawn Sky + Gopuram Occlusion) */
+.guest-greeting {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(0.95rem, 1.4vw, 1.12rem);
+  color: #6b4e2e;
+}
+
 .chapter-hero .eyebrow {
   color: #5b4129;
 }
@@ -716,6 +741,19 @@ textarea {
   color: #6f6556;
 }
 
+.travel-list {
+  border-top: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.travel-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
@@ -854,7 +892,8 @@ textarea {
     font-size: 8px;
   }
 
-  .event-row {
+  .event-row,
+  .travel-row {
     grid-template-columns: 1fr;
     gap: 8px;
   }

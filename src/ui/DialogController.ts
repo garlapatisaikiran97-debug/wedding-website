@@ -11,25 +11,35 @@ export interface SavedRsvp {
 
 export class DialogController {
   private readonly detailsDialog: HTMLDialogElement;
+  private readonly travelDialog: HTMLDialogElement;
   private readonly rsvpDialog: HTMLDialogElement;
   private readonly eventsList: HTMLElement;
   private readonly saveDateBtn: HTMLButtonElement;
+  private readonly openTravelFromDetailsBtn: HTMLButtonElement;
   private readonly openRsvpFromDetailsBtn: HTMLButtonElement;
+  private readonly openDetailsFromTravelBtn: HTMLButtonElement;
+  private readonly openRsvpFromTravelBtn: HTMLButtonElement;
   private readonly rsvpForm: HTMLFormElement;
   private readonly guestField: HTMLElement;
   private readonly guestSelect: HTMLSelectElement;
   private readonly attendanceSelect: HTMLSelectElement;
   private readonly rsvpStatus: HTMLElement;
   private readonly reducedMotion: boolean;
+  private readonly prefillGuestName: string | null;
   private lastTrigger: HTMLElement | null = null;
 
-  constructor(reducedMotion: boolean) {
+  constructor(reducedMotion: boolean, prefillGuestName: string | null = null) {
     this.reducedMotion = reducedMotion;
+    this.prefillGuestName = prefillGuestName;
     this.detailsDialog = this.mustGet<HTMLDialogElement>('#wedding-details');
+    this.travelDialog = this.mustGet<HTMLDialogElement>('#travel-dialog');
     this.rsvpDialog = this.mustGet<HTMLDialogElement>('#rsvp-dialog');
     this.eventsList = this.mustGet<HTMLElement>('#events-list');
     this.saveDateBtn = this.mustGet<HTMLButtonElement>('#save-date');
+    this.openTravelFromDetailsBtn = this.mustGet<HTMLButtonElement>('#details-to-travel');
     this.openRsvpFromDetailsBtn = this.mustGet<HTMLButtonElement>('#details-to-rsvp');
+    this.openDetailsFromTravelBtn = this.mustGet<HTMLButtonElement>('#travel-to-details');
+    this.openRsvpFromTravelBtn = this.mustGet<HTMLButtonElement>('#travel-to-rsvp');
     this.rsvpForm = this.mustGet<HTMLFormElement>('#rsvp-form');
     this.guestField = this.mustGet<HTMLElement>('#guest-field');
     this.guestSelect = this.mustGet<HTMLSelectElement>('select[name="guests"]', this.rsvpForm);
@@ -44,6 +54,11 @@ export class DialogController {
   openDetails(trigger?: HTMLElement): void {
     this.lastTrigger = trigger ?? (document.activeElement as HTMLElement | null);
     this.showDialog(this.detailsDialog);
+  }
+
+  openTravel(trigger?: HTMLElement): void {
+    this.lastTrigger = trigger ?? (document.activeElement as HTMLElement | null);
+    this.showDialog(this.travelDialog);
   }
 
   openRsvp(trigger?: HTMLElement): void {
@@ -72,7 +87,7 @@ export class DialogController {
   private closeDialog(dialog: HTMLDialogElement): void {
     if (!dialog.open) return;
     dialog.close();
-    if (!this.detailsDialog.open && !this.rsvpDialog.open) {
+    if (!this.detailsDialog.open && !this.travelDialog.open && !this.rsvpDialog.open) {
       document.body.classList.remove('modal-open');
       this.lastTrigger?.focus?.();
     }
@@ -99,7 +114,7 @@ export class DialogController {
   }
 
   private bindEvents(): void {
-    for (const dialog of [this.detailsDialog, this.rsvpDialog]) {
+    for (const dialog of [this.detailsDialog, this.travelDialog, this.rsvpDialog]) {
       dialog.addEventListener('click', (e) => {
         if (e.target === dialog) {
           this.closeDialog(dialog);
@@ -107,7 +122,7 @@ export class DialogController {
       });
 
       dialog.addEventListener('close', () => {
-        if (!this.detailsDialog.open && !this.rsvpDialog.open) {
+        if (!this.detailsDialog.open && !this.travelDialog.open && !this.rsvpDialog.open) {
           document.body.classList.remove('modal-open');
         }
       });
@@ -129,8 +144,23 @@ export class DialogController {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
+    this.openTravelFromDetailsBtn.addEventListener('click', () => {
+      this.detailsDialog.close();
+      this.showDialog(this.travelDialog);
+    });
+
     this.openRsvpFromDetailsBtn.addEventListener('click', () => {
       this.detailsDialog.close();
+      this.showDialog(this.rsvpDialog);
+    });
+
+    this.openDetailsFromTravelBtn.addEventListener('click', () => {
+      this.travelDialog.close();
+      this.showDialog(this.detailsDialog);
+    });
+
+    this.openRsvpFromTravelBtn.addEventListener('click', () => {
+      this.travelDialog.close();
       this.showDialog(this.rsvpDialog);
     });
 
@@ -188,12 +218,15 @@ export class DialogController {
     this.rsvpStatus.hidden = true;
     try {
       const raw = localStorage.getItem(WEDDING_DATA.rsvpStorageKey);
+      const nameInput = this.mustGet<HTMLInputElement>('input[name="name"]', this.rsvpForm);
       if (!raw) {
+        if (this.prefillGuestName && !nameInput.value.trim()) {
+          nameInput.value = this.prefillGuestName;
+        }
         this.syncGuestVisibility();
         return;
       }
       const saved = JSON.parse(raw) as Partial<SavedRsvp>;
-      const nameInput = this.mustGet<HTMLInputElement>('input[name="name"]', this.rsvpForm);
       const messageInput = this.mustGet<HTMLTextAreaElement>('textarea[name="message"]', this.rsvpForm);
 
       if (saved.name) nameInput.value = saved.name;
