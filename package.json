@@ -1,0 +1,21 @@
+{
+  "name": "rohit-srushti-rameswaram",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Cinematic editorial wedding invitation experience for Rohit & Srushti in Rameswaram, Tamil Nadu.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "frames:placeholder": "python scripts/generate_placeholder_frames.py"
+  },
+  "dependencies": {
+    "gsap": "^3.12.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

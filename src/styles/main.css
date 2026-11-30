@@ -1,0 +1,913 @@
+:root {
+  --ink: #211f1a;
+  --paper: #f4f0e8;
+  --gold: #d0b07a;
+  --gold-soft: #f2d6a5;
+  --muted: #b8b2a5;
+  --line: #d4cdc0;
+  --serif: 'Cormorant Garamond', Georgia, serif;
+  --sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --ease-editorial: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  overflow-x: hidden;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* ── Preloader ─────────────────────────────────────────────────────────────── */
+.film-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #14110ee0 0%, #211f1af5 48%, #211f1afa 100%);
+  transition: opacity 420ms var(--ease-editorial), visibility 420ms var(--ease-editorial);
+}
+
+.film-loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.film-loader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.film-loader-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.film-loader-track {
+  width: min(280px, 70vw);
+  height: 2px;
+  background: #403a30;
+  overflow: hidden;
+}
+
+.film-loader-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 180ms linear;
+}
+
+.film-loader-pct {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 13px;
+  color: #cbc6bb;
+}
+
+/* ── Full-bleed Sticky Cinema Stage ────────────────────────────────────────── */
+.journey {
+  position: relative;
+  height: 820svh;
+}
+
+.journey.is-static {
+  height: 100dvh;
+}
+
+.journey-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: clip;
+  isolation: isolate;
+  touch-action: none;
+  background: var(--ink);
+}
+
+.film-region {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.film-region::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 11, 12, 0.34) 0%,
+    transparent 30%,
+    transparent 52%,
+    rgba(12, 11, 8, 0.48) 100%
+  );
+}
+
+.journey-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Top Header ────────────────────────────────────────────────────────────── */
+.site-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(20px, env(safe-area-inset-top)) clamp(20px, 4vw, 44px) 14px;
+  pointer-events: none;
+}
+
+.header-place {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f0e8d8;
+  opacity: 0.9;
+}
+
+.header-link {
+  pointer-events: auto;
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f5ebd8;
+  border-bottom: 1px solid rgba(208, 176, 122, 0.45);
+  transition: color 200ms ease, border-color 200ms ease;
+}
+
+.header-link:hover,
+.header-link:focus-visible {
+  color: var(--gold-soft);
+  border-color: var(--gold);
+  outline: none;
+}
+
+/* ── Chapter Overlays ──────────────────────────────────────────────────────── */
+.copy-region {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.chapter-copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  padding: 0 clamp(22px, 6vw, 80px) 13svh;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.chapter-copy::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(15, 12, 9, 0.72) 65%, rgba(12, 10, 8, 0.86) 100%);
+}
+
+.chapter-gathering::before {
+  height: 82%;
+}
+
+.chapter-top {
+  justify-content: flex-start;
+  padding-top: 6.5svh;
+  padding-bottom: 0;
+}
+
+.chapter-top::before {
+  display: none;
+}
+
+.chapter-top-ocean {
+  justify-content: flex-start;
+  padding-top: 16svh;
+  padding-bottom: 0;
+}
+
+.chapter-top-ocean::before {
+  bottom: auto;
+  top: 0;
+  height: 60%;
+  background: linear-gradient(180deg, rgba(14, 17, 20, 0.68) 0%, rgba(14, 17, 20, 0.35) 60%, transparent 100%);
+}
+
+.chapter-inner {
+  max-width: 720px;
+  pointer-events: auto;
+}
+
+.chapter-copy[aria-hidden='true'] .chapter-inner {
+  pointer-events: none;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #eed7ac;
+}
+
+.chapter-copy h2 {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 6vw, 5.4rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  color: #fff8ed;
+  text-shadow: 0 2px 24px rgba(16, 11, 8, 0.45);
+}
+
+.chapter-copy h2 em {
+  font-style: italic;
+  color: #f7e7c9;
+}
+
+.copy-note {
+  margin: 0 auto;
+  max-width: 44ch;
+  font-family: var(--serif);
+  font-size: clamp(1.02rem, 1.6vw, 1.28rem);
+  line-height: 1.5;
+  color: #f4ead7;
+  text-shadow: 0 1px 16px rgba(16, 11, 8, 0.5);
+}
+
+/* Chapter 01 Hero (Dawn Sky + Gopuram Occlusion) */
+.chapter-hero .eyebrow {
+  color: #5b4129;
+}
+
+.hero-title {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(3.4rem, 8.2vw, 6.4rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: #402822;
+}
+
+.hero-title .amp {
+  font-style: italic;
+  color: #70502f;
+  margin: 0 0.08em;
+}
+
+.chapter-hero .copy-note {
+  color: #45312b;
+  text-shadow: none;
+}
+
+.hero-meta {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #493a2a;
+}
+
+/* Chapter 04 Inline Schedule */
+.film-events {
+  list-style: none;
+  margin: 22px auto 0;
+  padding: 16px 0 0;
+  max-width: 460px;
+  border-top: 1px solid rgba(208, 176, 122, 0.35);
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+
+.film-events li {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.film-event-time {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.film-event-name {
+  font-family: var(--serif);
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  color: #fff6e6;
+}
+
+/* Chapter 06 Actions */
+.chapter-actions {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.rsvp-button {
+  appearance: none;
+  border: 1px solid #b79b6b;
+  background: var(--gold);
+  color: var(--ink);
+  padding: 13px 28px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+
+.film-rsvp {
+  background: rgba(207, 177, 122, 0.85);
+  border-color: #e7c997;
+  color: #1c1813;
+}
+
+.rsvp-button:hover,
+.rsvp-button:focus-visible {
+  background: #e1c38d;
+  outline: none;
+}
+
+.text-link {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(244, 240, 232, 0.45);
+  padding: 4px 0;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f4f0e8;
+}
+
+.text-link:hover,
+.text-link:focus-visible {
+  color: var(--gold-soft);
+  border-color: var(--gold);
+  outline: none;
+}
+
+/* ── Right Chapter Rail ────────────────────────────────────────────────────── */
+.chapter-nav {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.chapter-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  color: rgba(244, 240, 232, 0.55);
+  transition: color 200ms ease;
+}
+
+.chapter-pip .pip-num {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.chapter-pip i {
+  display: block;
+  width: 8px;
+  height: 1px;
+  background: currentColor;
+  transition: width 240ms var(--ease-editorial), background-color 200ms ease;
+}
+
+.chapter-pip[aria-current='step'],
+.chapter-pip:hover,
+.chapter-pip:focus-visible {
+  color: var(--gold);
+  outline: none;
+}
+
+.chapter-pip[aria-current='step'] i {
+  width: 18px;
+  background: var(--gold);
+}
+
+/* ── Footer Bar & Progress ─────────────────────────────────────────────────── */
+.media-status {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  z-index: 7;
+  padding: 6px 14px;
+  background: rgba(33, 31, 26, 0.85);
+  border: 1px solid rgba(208, 176, 122, 0.35);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.journey-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px clamp(20px, 4vw, 44px) max(14px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.chapter-caption {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.chapter-number {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.chapter-name {
+  color: #f4f0e8;
+}
+
+.next-chapter {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f4f0e8;
+}
+
+.next-chapter:hover,
+.next-chapter:focus-visible {
+  color: var(--gold-soft);
+  outline: none;
+}
+
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  height: 2px;
+  background: #403a30;
+}
+
+.progress-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+/* ── Editorial Dialogs (Wedding Details & RSVP) ────────────────────────────── */
+.editorial-dialog {
+  padding: 0;
+  border: 1px solid #b4a080;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.editorial-dialog::backdrop {
+  background: rgba(23, 20, 14, 0.8);
+}
+
+.details-dialog {
+  width: min(640px, calc(100% - 28px));
+}
+
+.rsvp-dialog {
+  width: min(480px, calc(100% - 28px));
+}
+
+.dialog-panel {
+  position: relative;
+  padding: clamp(28px, 5vw, 44px);
+}
+
+.dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  color: #5a5042;
+  cursor: pointer;
+}
+
+.dialog-close:hover,
+.dialog-close:focus-visible {
+  color: var(--ink);
+  outline: none;
+}
+
+.dialog-eyebrow {
+  margin: 0 0 10px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #7c6745;
+}
+
+.dialog-title {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.2rem, 5vw, 2.75rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.dialog-title em {
+  font-style: italic;
+  color: #6b5332;
+}
+
+.dialog-intro {
+  margin: 0 0 26px;
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  line-height: 1.5;
+  color: #463e34;
+}
+
+.events-list {
+  border-top: 1px solid var(--line);
+}
+
+.event-row {
+  display: grid;
+  grid-template-columns: 165px 1fr;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.event-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-index {
+  font-family: var(--serif);
+  font-size: 1rem;
+  color: #8a7048;
+}
+
+.event-time {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5b5246;
+}
+
+.event-poetic {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.98rem;
+  color: #7d6440;
+}
+
+.event-title {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1.38rem;
+  color: var(--ink);
+}
+
+.event-venue {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5b5246;
+}
+
+.event-note {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1rem;
+  line-height: 1.45;
+  color: #4a4238;
+}
+
+.venue-note {
+  margin: 18px 0 24px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6f6556;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.outline-button {
+  appearance: none;
+  border: 1px solid #9d8b6f;
+  background: transparent;
+  color: var(--ink);
+  padding: 13px 22px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.outline-button:hover,
+.outline-button:focus-visible {
+  background: rgba(157, 139, 111, 0.12);
+  outline: none;
+}
+
+/* RSVP Form */
+.demo-note {
+  margin: 0 0 22px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--gold);
+  background: rgba(208, 176, 122, 0.14);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4b4133;
+}
+
+.rsvp-form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field[hidden] {
+  display: none;
+}
+
+.field-label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5c5143;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #bdb29f;
+  border-radius: 0;
+  background: #fbf9f4;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: #7c6745;
+}
+
+.rsvp-submit {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.rsvp-status {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #486147;
+}
+
+/* ── Responsive: Mobile (< 700px) ──────────────────────────────────────────── */
+@media (max-width: 699px) {
+  .header-place,
+  .chapter-nav {
+    display: none;
+  }
+
+  .chapter-top {
+    padding-top: 7.5svh;
+  }
+
+  .chapter-hero .eyebrow {
+    margin-bottom: 8px;
+  }
+
+  .hero-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: clamp(2.8rem, 12.5vw, 3.7rem);
+    line-height: 0.9;
+  }
+
+  .hero-title .amp {
+    font-size: 0.68em;
+    margin: 1px 0;
+  }
+
+  .chapter-hero .copy-note {
+    font-size: 0.96rem;
+    line-height: 1.38;
+  }
+
+  .hero-meta {
+    margin-top: 8px;
+    gap: 6px;
+  }
+
+  .film-events li {
+    grid-template-columns: 122px 1fr;
+    gap: 10px;
+  }
+
+  .film-event-time {
+    font-size: 8px;
+  }
+
+  .event-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .dialog-actions {
+    flex-direction: column;
+  }
+
+  .dialog-actions > button {
+    width: 100%;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 16px;
+  }
+}
+
+/* ── Responsive: Short Landscape ───────────────────────────────────────────── */
+@media (orientation: landscape) and (max-height: 600px) {
+  .chapter-copy {
+    justify-content: center;
+    padding: 54px 72px;
+  }
+
+  .hero-title {
+    font-size: 54px;
+  }
+
+  .chapter-copy h2 {
+    font-size: 42px;
+  }
+
+  .film-events {
+    margin-top: 12px;
+    padding-top: 10px;
+    gap: 6px;
+  }
+
+  .chapter-actions {
+    margin-top: 14px;
+    flex-direction: row;
+    justify-content: center;
+  }
+}
+
+/* ── Reduced Motion ────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .film-loader,
+  .film-loader-fill,
+  .chapter-pip i,
+  .rsvp-button {
+    transition: none;
+  }
+}

@@ -1,0 +1,225 @@
+import type { FilmManifest, VariantConfig } from './types';
+
+export interface FrameSourceRef {
+  bitmap: ImageBitmap;
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+}
+
+const WARM_CONCURRENCY = 6;
+
+/**
+ * Bounded rolling cache for WebP sprite sheets or individual WebP frames.
+ * Keeps decoded ImageBitmaps strictly within an active window around the
+ * current frame and calls `.close()` on evicted bitmaps to bound GPU/RAM usage.
+ */
+export class FrameCache {
+  private readonly manifest: FilmManifest;
+  private readonly variant: VariantConfig;
+  private readonly urls: string[];
+  private readonly cols: number;
+  private readonly rows: number;
+  private readonly perAsset: number;
+  private readonly maxDecoded: number;
+  private readonly lookAheadAssets: number;
+  private readonly lookBehindAssets: number;
+
+  private readonly decoded = new Map<number, ImageBitmap>();
+  private readonly inflight = new Map<number, Promise<ImageBitmap | null>>();
+  private readonly failed = new Set<number>();
+  private disposed = false;
+
+  constructor(manifest: FilmManifest, variant: VariantConfig) {
+    this.manifest = manifest;
+    this.variant = variant;
+
+    if (manifest.mode === 'spritesheet') {
+      this.urls = variant.sheets ?? [];
+      this.cols = manifest.cols ?? 4;
+      this.rows = manifest.rows ?? 2;
+      this.perAsset = this.cols * this.rows;
+      this.lookAheadAssets = 8;
+      this.lookBehindAssets = 4;
+      this.maxDecoded = 20;
+    } else {
+      this.urls = variant.frames ?? [];
+      this.cols = 1;
+      this.rows = 1;
+      this.perAsset = 1;
+      this.lookAheadAssets = 36;
+      this.lookBehindAssets = 18;
+      this.maxDecoded = 72;
+    }
+  }
+
+  get assetCount(): number {
+    return this.urls.length;
+  }
+
+  get totalFrames(): number {
+    return this.manifest.totalFrames;
+  }
+
+  /**
+   * Downloads an initial fraction of assets into the browser HTTP cache
+   * without decoding all of them, then decodes the opening window.
+   */
+  async warmInitial(
+    ratio: number,
+    onProgress: (fraction: number) => void,
+  ): Promise<boolean> {
+    if (this.urls.length === 0) return false;
+
+    const targetCount = Math.max(1, Math.min(this.urls.length, Math.ceil(this.urls.length * ratio)));
+    let completed = 0;
+    let cursor = 0;
+    let anySuccess = false;
+
+    const worker = async () => {
+      while (!this.disposed) {
+        const idx = cursor++;
+        if (idx >= targetCount) return;
+
+        try {
+          const res = await fetch(this.urls[idx], { mode: 'cors' });
+          if (res.ok) {
+            await res.arrayBuffer();
+            anySuccess = true;
+          }
+        } catch {
+          // Non-fatal: individual frame failure handled gracefully
+        } finally {
+          completed++;
+          onProgress(completed / targetCount);
+        }
+      }
+    };
+
+    const workers = Array.from({ length: Math.min(WARM_CONCURRENCY, targetCount) }, () => worker());
+    await Promise.all(workers);
+
+    if (!anySuccess || this.disposed) return false;
+
+    // Decode opening window (first few sheets/frames)
+    const bootstrapAssets = Math.min(this.urls.length, this.manifest.mode === 'spritesheet' ? 6 : 24);
+    await Promise.all(
+      Array.from({ length: bootstrapAssets }, (_, i) => this.ensureAsset(i)),
+    );
+
+    return this.decoded.has(0);
+  }
+
+  /**
+   * Returns the decoded ImageBitmap and source rect for `frameIndex`,
+   * or `null` if not yet decoded (triggering background fetch).
+   */
+  getFrame(frameIndex: number): FrameSourceRef | null {
+    const clamped = Math.max(0, Math.min(this.manifest.totalFrames - 1, frameIndex));
+    const assetIdx = Math.floor(clamped / this.perAsset);
+    const bitmap = this.decoded.get(assetIdx);
+
+    if (!bitmap) {
+      void this.ensureAsset(assetIdx);
+      return null;
+    }
+
+    const slot = clamped % this.perAsset;
+    const col = slot % this.cols;
+    const row = Math.floor(slot / this.cols);
+    const sw = this.variant.frameWidth;
+    const sh = this.variant.frameHeight;
+
+    return {
+      bitmap,
+      sx: col * sw,
+      sy: row * sh,
+      sw,
+      sh,
+    };
+  }
+
+  /**
+   * Prefetches assets ahead and behind `frameIndex` depending on direction,
+   * and evicts decoded ImageBitmaps outside the rolling window.
+   */
+  updateWindow(frameIndex: number, direction: 1 | -1 = 1): void {
+    if (this.disposed || this.urls.length === 0) return;
+
+    const currentAsset = Math.floor(
+      Math.max(0, Math.min(this.manifest.totalFrames - 1, frameIndex)) / this.perAsset,
+    );
+
+    const ahead = direction >= 0 ? this.lookAheadAssets : this.lookBehindAssets;
+    const behind = direction >= 0 ? this.lookBehindAssets : this.lookAheadAssets;
+
+    const minAsset = Math.max(0, currentAsset - behind);
+    const maxAsset = Math.min(this.urls.length - 1, currentAsset + ahead);
+
+    // Evict out-of-window bitmaps when cache exceeds bound
+    if (this.decoded.size > this.maxDecoded) {
+      for (const [idx, bmp] of this.decoded.entries()) {
+        if (idx < minAsset - 1 || idx > maxAsset + 1) {
+          bmp.close();
+          this.decoded.delete(idx);
+        }
+      }
+    }
+
+    // Queue prefetch outward from currentAsset
+    void this.ensureAsset(currentAsset);
+    const span = Math.max(ahead, behind);
+    for (let offset = 1; offset <= span; offset++) {
+      const fwd = currentAsset + offset * direction;
+      if (fwd >= 0 && fwd < this.urls.length) void this.ensureAsset(fwd);
+      const bwd = currentAsset - offset * direction;
+      if (bwd >= 0 && bwd < this.urls.length && offset <= behind) void this.ensureAsset(bwd);
+    }
+  }
+
+  private ensureAsset(assetIdx: number): Promise<ImageBitmap | null> {
+    if (this.disposed || assetIdx < 0 || assetIdx >= this.urls.length) {
+      return Promise.resolve(null);
+    }
+    const existing = this.decoded.get(assetIdx);
+    if (existing) return Promise.resolve(existing);
+    if (this.failed.has(assetIdx)) return Promise.resolve(null);
+
+    const pending = this.inflight.get(assetIdx);
+    if (pending) return pending;
+
+    const promise = (async () => {
+      try {
+        const res = await fetch(this.urls[assetIdx], { mode: 'cors' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (this.disposed) return null;
+        const bitmap = await createImageBitmap(blob);
+        if (this.disposed) {
+          bitmap.close();
+          return null;
+        }
+        this.decoded.set(assetIdx, bitmap);
+        return bitmap;
+      } catch {
+        this.failed.add(assetIdx);
+        return null;
+      } finally {
+        this.inflight.delete(assetIdx);
+      }
+    })();
+
+    this.inflight.set(assetIdx, promise);
+    return promise;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const bmp of this.decoded.values()) {
+      bmp.close();
+    }
+    this.decoded.clear();
+    this.inflight.clear();
+  }
+}
