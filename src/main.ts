@@ -1,10 +1,14 @@
 import './styles/main.css';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AmbientScore } from './audio/AmbientScore';
 import { WEDDING_DATA } from './data/wedding';
 import { FramePlayer } from './engine/FramePlayer';
 import { computeSkylineClipPath } from './engine/SkylineMask';
 import type { PlayerFrameEvent, PlayerProgress } from './engine/types';
 import { DialogController } from './ui/DialogController';
+
+gsap.registerPlugin(ScrollTrigger);
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -19,7 +23,6 @@ function main(): void {
   const staticMode = prefersReducedMotion || saveData;
 
   const journeyEl = document.getElementById('journey') as HTMLElement;
-  const stageEl = document.getElementById('journey-stage') as HTMLElement;
   const canvas = document.getElementById('journey-video') as HTMLCanvasElement;
   const loaderEl = document.getElementById('film-loader') as HTMLElement;
   const loaderLabelEl = document.getElementById('film-loader-label') as HTMLElement;
@@ -31,6 +34,7 @@ function main(): void {
   const chapterEls = Array.from(document.querySelectorAll<HTMLElement>('.chapter-copy'));
   const heroEl = chapterEls[0];
   const pipEls = Array.from(document.querySelectorAll<HTMLButtonElement>('.chapter-pip'));
+  const mobilePipEls = Array.from(document.querySelectorAll<HTMLButtonElement>('.mobile-pip'));
   const chapterNumEl = document.getElementById('chapter-number') as HTMLElement;
   const chapterNameEl = document.getElementById('chapter-name') as HTMLElement;
   const nextBtn = document.getElementById('next-chapter') as HTMLButtonElement;
@@ -72,9 +76,8 @@ function main(): void {
     journeyEl.classList.add('is-static');
   }
 
-  let activeChapter = 0;
+  let activeChapter = -1;
   let filmReady = false;
-  let syncingScroll = false;
 
   const updateLoader = (p: PlayerProgress) => {
     loaderLabelEl.textContent = p.label;
@@ -86,18 +89,33 @@ function main(): void {
     }
   };
 
-  const getScrollDistance = (): number =>
-    Math.max(1, journeyEl.offsetHeight - window.innerHeight);
+  const syncActiveChapterUI = (current: number) => {
+    if (current === activeChapter) return;
+    activeChapter = current;
+    const meta = WEDDING_DATA.chapters[current];
+    chapterNumEl.textContent = meta.number;
+    chapterNameEl.textContent = meta.name.toUpperCase();
 
-  const syncScrollToProgress = (progress: number) => {
-    if (staticMode) return;
-    const targetY = progress * getScrollDistance();
-    if (Math.abs(window.scrollY - targetY) < 6) return;
-    syncingScroll = true;
-    window.scrollTo({ top: targetY, behavior: 'auto' });
-    requestAnimationFrame(() => {
-      syncingScroll = false;
-    });
+    for (const list of [pipEls, mobilePipEls]) {
+      list.forEach((pip, idx) => {
+        if (idx === current) {
+          pip.setAttribute('aria-current', 'step');
+        } else {
+          pip.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    if (staticMode) {
+      nextLabelEl.textContent = current === WEDDING_DATA.chapters.length - 1 ? 'BACK TO THE BEGINNING' : 'NEXT CHAPTER';
+      nextArrowEl.textContent = current === WEDDING_DATA.chapters.length - 1 ? '↑' : '→';
+    } else if (current === WEDDING_DATA.chapters.length - 1) {
+      nextLabelEl.textContent = 'BACK TO THE BEGINNING';
+      nextArrowEl.textContent = '↑';
+    } else {
+      nextLabelEl.textContent = 'SCROLL TO UNFOLD';
+      nextArrowEl.textContent = '↓';
+    }
   };
 
   const updateChapters = (event: PlayerFrameEvent) => {
@@ -113,32 +131,7 @@ function main(): void {
         break;
       }
     }
-
-    if (current !== activeChapter) {
-      activeChapter = current;
-      const meta = chapters[current];
-      chapterNumEl.textContent = meta.number;
-      chapterNameEl.textContent = meta.name.toUpperCase();
-
-      pipEls.forEach((pip, idx) => {
-        if (idx === current) {
-          pip.setAttribute('aria-current', 'step');
-        } else {
-          pip.removeAttribute('aria-current');
-        }
-      });
-
-      if (staticMode) {
-        nextLabelEl.textContent = current === chapters.length - 1 ? 'BACK TO THE BEGINNING' : 'NEXT CHAPTER';
-        nextArrowEl.textContent = current === chapters.length - 1 ? '↑' : '→';
-      } else if (current === chapters.length - 1) {
-        nextLabelEl.textContent = 'BACK TO THE BEGINNING';
-        nextArrowEl.textContent = '↑';
-      } else {
-        nextLabelEl.textContent = 'SCROLL TO UNFOLD';
-        nextArrowEl.textContent = '↓';
-      }
-    }
+    syncActiveChapterUI(current);
 
     const fadeSpan = 0.045;
     chapterEls.forEach((el, idx) => {
@@ -163,9 +156,21 @@ function main(): void {
       el.setAttribute('aria-hidden', String(hidden));
       el.inert = hidden;
 
+      // Distinct per-chapter visual choreography (PART 6)
       if (!staticMode && idx > 0) {
-        const lift = (1 - opacity) * 14;
-        el.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0)`;
+        if (idx === 1) {
+          // 02 The Blessing: gentle horizontal settle
+          const shift = (1 - opacity) * -10;
+          el.style.transform = `translate3d(${shift.toFixed(1)}px, 0, 0)`;
+        } else if (idx === 4) {
+          // 05 The Horizon: expansive top-horizon float
+          const drop = (1 - opacity) * -12;
+          el.style.transform = `translate3d(0, ${drop.toFixed(1)}px, 0)`;
+        } else {
+          // 03, 04, 06: subtle vertical rise
+          const lift = (1 - opacity) * 14;
+          el.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0)`;
+        }
       }
     });
 
@@ -182,7 +187,7 @@ function main(): void {
         );
         heroEl.style.clipPath = clip ?? 'none';
         const depth = Math.min(1, progress / 0.17);
-        heroEl.style.transform = `translate3d(0, ${(-depth * 16).toFixed(1)}px, 0) scale(${(1 - depth * 0.05).toFixed(4)})`;
+        heroEl.style.transform = `translate3d(0, ${(-depth * 14).toFixed(1)}px, 0) scale(${(1 - depth * 0.04).toFixed(4)})`;
       } else {
         heroEl.style.clipPath = 'none';
         heroEl.style.transform = 'none';
@@ -197,34 +202,43 @@ function main(): void {
     posterUrl: '/frames/poster.jpg',
     staticMode,
     onProgress: updateLoader,
-    onFrame: (ev) => {
-      updateChapters(ev);
-      syncScrollToProgress(ev.progress);
-    },
+    onFrame: updateChapters,
   });
+
+  const getScrollDistance = (): number =>
+    Math.max(1, journeyEl.offsetHeight - window.innerHeight);
 
   const goToChapter = (index: number) => {
     const chapters = WEDDING_DATA.chapters;
     const clamped = Math.max(0, Math.min(chapters.length - 1, index));
-    const target = chapters[clamped].startRatio + chapters[clamped].seekOffsetRatio;
-    player.seekProgress(Math.min(0.995, clamped === 0 ? 0 : target), staticMode);
+    const targetProgress = clamped === 0 ? 0 : Math.min(0.995, chapters[clamped].startRatio + chapters[clamped].seekOffsetRatio);
+
     if (staticMode) {
+      player.setProgress(targetProgress, 1);
       updateChapters({
-        time: target * player.totalDuration,
+        time: targetProgress * player.totalDuration,
         duration: player.totalDuration,
-        progress: clamped === 0 ? 0 : target,
+        progress: targetProgress,
         frameIndex: 0,
         stalled: false,
       });
+      return;
     }
+
+    window.scrollTo({
+      top: targetProgress * getScrollDistance(),
+      behavior: 'smooth',
+    });
   };
 
-  pipEls.forEach((pip) => {
-    pip.addEventListener('click', () => {
-      const idx = Number(pip.dataset.goto ?? '0');
-      goToChapter(idx);
+  for (const list of [pipEls, mobilePipEls]) {
+    list.forEach((pip) => {
+      pip.addEventListener('click', () => {
+        const idx = Number(pip.dataset.goto ?? '0');
+        goToChapter(idx);
+      });
     });
-  });
+  }
 
   nextBtn.addEventListener('click', () => {
     if (activeChapter >= WEDDING_DATA.chapters.length - 1) {
@@ -234,91 +248,74 @@ function main(): void {
     }
   });
 
-  // Wheel gesture -> smooth forward/reverse intent
-  const onWheel = (e: WheelEvent) => {
-    if (staticMode || document.body.classList.contains('modal-open')) return;
-    if (Math.abs(e.deltaY) < 1) return;
-    e.preventDefault();
-    const dir: 1 | -1 = e.deltaY > 0 ? 1 : -1;
-    const boost = Math.min(2.0, 1 + Math.abs(e.deltaY) / 180);
-    player.intent(dir, 650, boost);
-  };
+  // Single normalized scroll-progress source of truth via GSAP ScrollTrigger
+  let mm: gsap.MatchMedia | null = null;
+  if (!staticMode) {
+    mm = gsap.matchMedia();
+    const bindScrollTrigger = (scrubSeconds: number) => {
+      const proxy = { progress: 0 };
+      let lastP = 0;
 
-  // Touch swipe -> smooth forward/reverse intent (allows 2-finger pinch zoom)
-  let touchY: number | null = null;
-  const onTouchStart = (e: TouchEvent) => {
-    if (e.touches.length === 1) {
-      touchY = e.touches[0].clientY;
-    } else {
-      touchY = null;
-    }
-  };
-  const onTouchMove = (e: TouchEvent) => {
-    if (staticMode || document.body.classList.contains('modal-open')) return;
-    if (e.touches.length !== 1 || touchY === null) return;
-    const dy = touchY - e.touches[0].clientY;
-    if (Math.abs(dy) < 4) return;
-    e.preventDefault();
-    touchY = e.touches[0].clientY;
-    const dir: 1 | -1 = dy > 0 ? 1 : -1;
-    const boost = Math.min(1.9, 1 + Math.abs(dy) / 36);
-    player.intent(dir, 950, boost);
-  };
-  const onTouchEnd = () => {
-    touchY = null;
-  };
+      gsap.to(proxy, {
+        progress: 1,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: journeyEl,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: scrubSeconds,
+          invalidateOnRefresh: true,
+        },
+        onUpdate: () => {
+          const dir: 1 | -1 = proxy.progress >= lastP ? 1 : -1;
+          lastP = proxy.progress;
+          player.setProgress(proxy.progress, dir);
+        },
+      });
+    };
 
-  // Native scrollbar dragging fallback
-  const onScroll = () => {
-    if (staticMode || syncingScroll || document.body.classList.contains('modal-open')) return;
-    const progress = Math.max(0, Math.min(1, window.scrollY / getScrollDistance()));
-    player.seekProgress(progress, false);
-  };
+    mm.add('(min-width: 700px)', () => {
+      bindScrollTrigger(0.45);
+    });
+    mm.add('(max-width: 699px)', () => {
+      bindScrollTrigger(0.15);
+    });
+  }
 
-  // Keyboard navigation
+  // Keyboard chapter navigation
   const onKeyDown = (e: KeyboardEvent) => {
     if (document.body.classList.contains('modal-open')) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-      e.preventDefault();
-      if (staticMode) {
-        goToChapter(Math.min(WEDDING_DATA.chapters.length - 1, activeChapter + 1));
-      } else {
-        player.intent(1, 700, 1.3);
-      }
-    } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-      e.preventDefault();
-      if (staticMode) {
-        goToChapter(Math.max(0, activeChapter - 1));
-      } else {
-        player.intent(-1, 700, 1.3);
-      }
-    } else if (e.key === 'Home') {
+    if (e.key === 'Home') {
       e.preventDefault();
       goToChapter(0);
     } else if (e.key === 'End') {
       e.preventDefault();
       goToChapter(WEDDING_DATA.chapters.length - 1);
+    } else if (staticMode && (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ')) {
+      e.preventDefault();
+      goToChapter(Math.min(WEDDING_DATA.chapters.length - 1, activeChapter + 1));
+    } else if (staticMode && (e.key === 'ArrowUp' || e.key === 'PageUp')) {
+      e.preventDefault();
+      goToChapter(Math.max(0, activeChapter - 1));
     }
   };
 
-  const onResize = () => player.resize();
+  const onResize = () => {
+    player.resize();
+    ScrollTrigger.refresh();
+  };
 
-  window.addEventListener('wheel', onWheel, { passive: false });
-  stageEl.addEventListener('touchstart', onTouchStart, { passive: true });
-  stageEl.addEventListener('touchmove', onTouchMove, { passive: false });
-  stageEl.addEventListener('touchend', onTouchEnd, { passive: true });
-  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('resize', onResize);
 
   window.addEventListener('beforeunload', () => {
-    window.removeEventListener('wheel', onWheel);
-    window.removeEventListener('scroll', onScroll);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('resize', onResize);
+    mm?.revert();
+    ScrollTrigger.getAll().forEach((st) => st.kill());
     ambient.dispose();
     player.dispose();
   });

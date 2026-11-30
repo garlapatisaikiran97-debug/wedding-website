@@ -1,4 +1,4 @@
-import { FrameCache } from './FrameCache';
+import { FrameCache, type CacheStats } from './FrameCache';
 import type {
   FilmManifest,
   PlayerFrameEvent,
@@ -18,10 +18,11 @@ export interface FramePlayerOptions {
 }
 
 /**
- * Scroll- and intent-driven frame-by-frame HTML5 Canvas animation engine.
- * Supports WebP sprite sheets, individual WebP image sequences, forward &
- * reverse scrubbing, bounded ImageBitmap caching, DPR clamping, and
- * graceful fallback when assets fail or reduced-motion is active.
+ * Pure ScrollTrigger-driven HTML5 Canvas frame renderer.
+ *
+ * Accepts normalized scroll progress (0..1) from GSAP ScrollTrigger and maps it
+ * cleanly onto `0..totalFrames-1` inside a single `requestAnimationFrame` loop,
+ * with zero competing wheel/touch listeners.
  */
 export class FramePlayer {
   private readonly canvas: HTMLCanvasElement;
@@ -34,19 +35,16 @@ export class FramePlayer {
   private posterImg: HTMLImageElement | null = null;
 
   private rafId: number | null = null;
-  private lastTick = 0;
   private disposed = false;
 
-  // Playback state
-  private currentTime = 0;
-  private targetTime: number | null = null;
+  private progress = 0;
+  private direction: 1 | -1 = 1;
   private duration = 12;
   private fps = 24;
   private totalFrames = 288;
 
-  // Smooth velocity-damped playback state
-  private velocity = 0;
-  private lastDrawnFrame = -1;
+  private needsRender = false;
+  private lastExactFrame = -1;
   private stalledSince = 0;
   private isStalled = false;
 
@@ -57,23 +55,23 @@ export class FramePlayer {
   }
 
   get frameWidth(): number {
-    return this.variant?.frameWidth ?? 960;
+    return this.variant?.frameWidth ?? 1280;
   }
 
   get frameHeight(): number {
-    return this.variant?.frameHeight ?? 540;
+    return this.variant?.frameHeight ?? 720;
   }
 
   get totalDuration(): number {
     return this.duration;
   }
 
-  get time(): number {
-    return this.currentTime;
-  }
-
   get skylineData(): SkylineData | null {
     return this.skyline;
+  }
+
+  getCacheStats(): CacheStats | null {
+    return this.cache?.getStats() ?? null;
   }
 
   async init(): Promise<void> {
@@ -87,12 +85,12 @@ export class FramePlayer {
         ready: true,
         failed: false,
       });
-      this.emitFrame();
+      this.emitFrame(0);
       return;
     }
 
     this.options.onProgress?.({
-      loadedRatio: 0.02,
+      loadedRatio: 0.04,
       label: 'Preparing your journey…',
       ready: false,
       failed: false,
@@ -119,27 +117,27 @@ export class FramePlayer {
 
       const useMobile =
         Boolean(manifest.variants.mobile) &&
-        (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700) &&
-        window.innerWidth < 520;
+        (window.innerWidth < 700 || window.innerHeight > window.innerWidth * 1.15);
 
-      this.variant = useMobile && manifest.variants.mobile
-        ? manifest.variants.mobile
-        : manifest.variants.desktop;
+      this.variant =
+        useMobile && manifest.variants.mobile
+          ? manifest.variants.mobile
+          : manifest.variants.desktop;
 
       this.cache = new FrameCache(manifest, this.variant);
 
       this.options.onProgress?.({
-        loadedRatio: 0.06,
+        loadedRatio: 0.10,
         label: 'Loading the film…',
         ready: false,
         failed: false,
       });
 
       const ok = await this.cache.warmInitial(0.18, (fraction) => {
-        const pct = 0.06 + fraction * 0.86;
+        const pct = 0.10 + fraction * 0.85;
         this.options.onProgress?.({
           loadedRatio: pct,
-          label: pct > 0.88 ? 'Almost ready…' : 'Loading the film…',
+          label: pct > 0.85 ? 'Almost ready…' : 'Loading the film…',
           ready: false,
           failed: false,
         });
@@ -159,18 +157,27 @@ export class FramePlayer {
         failed: false,
       });
 
-      this.emitFrame();
+      this.emitFrame(0);
       this.startLoop();
     } catch {
-      // Graceful fallback: keep poster rendered and allow full navigation & modals
       this.options.onProgress?.({
         loadedRatio: 1,
         label: 'Showing static preview',
         ready: true,
         failed: true,
       });
-      this.emitFrame();
+      this.emitFrame(0);
     }
+  }
+
+  /**
+   * Called by GSAP ScrollTrigger on every scrubbed progress update.
+   */
+  setProgress(progress: number, direction: 1 | -1 = 1): void {
+    const clamped = Math.max(0, Math.min(1, progress));
+    this.progress = clamped;
+    this.direction = direction;
+    this.needsRender = true;
   }
 
   resize(): void {
@@ -185,102 +192,41 @@ export class FramePlayer {
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
-      this.lastDrawnFrame = -1;
+      this.lastExactFrame = -1;
       if (this.cache) {
-        this.drawFrame(this.timeToFrame(this.currentTime));
+        this.drawFrame(this.progressToFrame(this.progress));
       } else {
         this.drawPoster();
       }
     }
   }
 
-  /**
-   * Triggers smooth forward (+1) or reverse (-1) momentum with exponential
-   * damping so wheel, trackpad, and touch gestures glide without lag.
-   */
-  intent(direction: 1 | -1, _graceMs = 700, boost = 1): void {
-    if (this.options.staticMode) return;
-    this.targetTime = null;
-    const isTouch = window.matchMedia('(pointer: coarse)').matches;
-    const baseSpeed = isTouch ? 1.15 : 1.45;
-    const targetVel = direction * baseSpeed * Math.max(0.8, Math.min(2.4, boost));
-    this.velocity = this.velocity * 0.45 + targetVel * 0.55;
-  }
-
-  /**
-   * Smoothly scrubs or jumps to a normalized progress (0..1).
-   */
-  seekProgress(progress: number, immediate = false): void {
-    const clamped = Math.max(0, Math.min(1, progress));
-    const nextTime = clamped * this.duration;
-    this.velocity = 0;
-
-    if (immediate || this.options.staticMode) {
-      this.targetTime = null;
-      this.currentTime = nextTime;
-      const frame = this.timeToFrame(this.currentTime);
-      this.drawFrame(frame);
-      this.cache?.updateWindow(frame, 1);
-      this.emitFrame();
-    } else {
-      this.targetTime = nextTime;
-    }
-  }
-
   private startLoop(): void {
     if (this.rafId !== null) return;
-    this.lastTick = performance.now();
 
     const tick = (now: number) => {
       if (this.disposed) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTick) / 1000));
-      this.lastTick = now;
 
-      let moved = false;
-      let dir: 1 | -1 = 1;
+      const targetFrame = this.progressToFrame(this.progress);
+      if (this.needsRender || (this.lastExactFrame !== targetFrame && this.cache)) {
+        const exact = this.drawFrame(targetFrame);
+        this.cache?.updateWindow(targetFrame, this.direction);
 
-      if (this.targetTime !== null) {
-        const diff = this.targetTime - this.currentTime;
-        dir = diff >= 0 ? 1 : -1;
-        if (Math.abs(diff) < 0.008) {
-          this.currentTime = this.targetTime;
-          this.targetTime = null;
-        } else {
-          this.currentTime += diff * (1 - Math.exp(-10 * dt));
-        }
-        moved = true;
-      } else if (Math.abs(this.velocity) > 0.015) {
-        dir = this.velocity >= 0 ? 1 : -1;
-        this.currentTime = Math.max(
-          0,
-          Math.min(this.duration, this.currentTime + this.velocity * dt),
-        );
-        this.velocity *= Math.exp(-5.2 * dt);
-        if (this.currentTime <= 0 || this.currentTime >= this.duration) {
-          this.velocity = 0;
-        }
-        moved = true;
-      } else {
-        this.velocity = 0;
-      }
-
-      if (moved) {
-        const frame = this.timeToFrame(this.currentTime);
-        if (frame !== this.lastDrawnFrame) {
-          const drawn = this.drawFrame(frame);
-          if (!drawn) {
-            if (this.stalledSince === 0) this.stalledSince = now;
-            if (now - this.stalledSince > 400 && !this.isStalled) {
-              this.isStalled = true;
-              this.emitFrame();
-            }
-          } else {
-            this.stalledSince = 0;
-            if (this.isStalled) this.isStalled = false;
+        if (!exact) {
+          if (this.stalledSince === 0) this.stalledSince = now;
+          if (now - this.stalledSince > 450 && !this.isStalled) {
+            this.isStalled = true;
+            this.emitFrame(targetFrame);
           }
-          this.cache?.updateWindow(frame, dir);
+        } else {
+          this.stalledSince = 0;
+          if (this.isStalled) this.isStalled = false;
         }
-        this.emitFrame();
+
+        if (this.needsRender) {
+          this.needsRender = false;
+          this.emitFrame(targetFrame);
+        }
       }
 
       this.rafId = requestAnimationFrame(tick);
@@ -289,11 +235,8 @@ export class FramePlayer {
     this.rafId = requestAnimationFrame(tick);
   }
 
-  private timeToFrame(time: number): number {
-    return Math.max(
-      0,
-      Math.min(this.totalFrames - 1, Math.round((time / this.duration) * (this.totalFrames - 1))),
-    );
+  private progressToFrame(progress: number): number {
+    return Math.max(0, Math.min(this.totalFrames - 1, Math.round(progress * (this.totalFrames - 1))));
   }
 
   private drawFrame(frameIndex: number): boolean {
@@ -302,8 +245,10 @@ export class FramePlayer {
     if (!ref) return false;
 
     this.drawCover(ref.bitmap, ref.sx, ref.sy, ref.sw, ref.sh);
-    this.lastDrawnFrame = frameIndex;
-    return true;
+    if (ref.exact) {
+      this.lastExactFrame = frameIndex;
+    }
+    return ref.exact;
   }
 
   private drawPoster(): void {
@@ -349,13 +294,13 @@ export class FramePlayer {
     });
   }
 
-  private emitFrame(): void {
-    const progress = this.duration > 0 ? this.currentTime / this.duration : 0;
+  private emitFrame(frameIndex: number): void {
+    const time = this.progress * this.duration;
     this.options.onFrame?.({
-      time: this.currentTime,
+      time,
       duration: this.duration,
-      progress: Math.max(0, Math.min(1, progress)),
-      frameIndex: this.timeToFrame(this.currentTime),
+      progress: this.progress,
+      frameIndex,
       stalled: this.isStalled,
     });
   }

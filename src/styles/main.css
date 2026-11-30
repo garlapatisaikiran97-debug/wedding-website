@@ -116,7 +116,7 @@ textarea {
   height: 100dvh;
   overflow: clip;
   isolation: isolate;
-  touch-action: none;
+  touch-action: pan-y;
   background: var(--ink);
 }
 
@@ -498,6 +498,50 @@ textarea {
 .chapter-pip[aria-current='step'] i {
   width: 18px;
   background: var(--gold);
+}
+
+/* ── Mobile Chapter Selector (< 700px) ─────────────────────────────────────── */
+.mobile-chapter-nav {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .mobile-chapter-nav {
+    position: absolute;
+    left: 50%;
+    bottom: 46px;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    background: rgba(24, 21, 17, 0.68);
+    border: 1px solid rgba(208, 176, 122, 0.28);
+  }
+
+  .mobile-pip {
+    min-width: 34px;
+    min-height: 30px;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: rgba(244, 240, 232, 0.6);
+    cursor: pointer;
+  }
+
+  .mobile-pip[aria-current='step'] {
+    color: var(--gold);
+    border-bottom: 1px solid var(--gold);
+  }
+
+  .chapter-bottom,
+  .chapter-gathering {
+    padding-bottom: 16svh;
+  }
 }
 
 /* ── Footer Bar & Progress ─────────────────────────────────────────────────── */
