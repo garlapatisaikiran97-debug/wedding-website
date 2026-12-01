@@ -102,7 +102,7 @@ textarea {
 /* ── Full-bleed Sticky Cinema Stage ────────────────────────────────────────── */
 .journey {
   position: relative;
-  height: 820svh;
+  height: 640svh;
 }
 
 .journey.is-static {
