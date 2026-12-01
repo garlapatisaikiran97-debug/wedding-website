@@ -36,11 +36,11 @@ export const WEDDING_DATA = {
   rsvpStorageKey: 'rohit-srushti-rsvp-preview-v1',
   chapters: [
     { id: 'chapter-01', number: '01', name: 'The Beginning', startRatio: 0.0, seekOffsetRatio: 0.02 },
-    { id: 'chapter-02', number: '02', name: 'The Blessing', startRatio: 0.17, seekOffsetRatio: 0.04 },
-    { id: 'chapter-03', number: '03', name: 'The Light', startRatio: 0.34, seekOffsetRatio: 0.04 },
-    { id: 'chapter-04', number: '04', name: 'The Gathering', startRatio: 0.52, seekOffsetRatio: 0.04 },
-    { id: 'chapter-05', number: '05', name: 'The Horizon', startRatio: 0.70, seekOffsetRatio: 0.04 },
-    { id: 'chapter-06', number: '06', name: 'The Promise', startRatio: 0.86, seekOffsetRatio: 0.05 },
+    { id: 'chapter-02', number: '02', name: 'The Blessing', startRatio: 0.25, seekOffsetRatio: 0.04 },
+    { id: 'chapter-03', number: '03', name: 'The Light', startRatio: 0.48, seekOffsetRatio: 0.03 },
+    { id: 'chapter-04', number: '04', name: 'The Gathering', startRatio: 0.62, seekOffsetRatio: 0.04 },
+    { id: 'chapter-05', number: '05', name: 'The Horizon', startRatio: 0.77, seekOffsetRatio: 0.03 },
+    { id: 'chapter-06', number: '06', name: 'The Promise', startRatio: 0.89, seekOffsetRatio: 0.04 },
   ] satisfies ChapterMeta[],
   events: [
     {
