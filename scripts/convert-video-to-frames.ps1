@@ -5,7 +5,7 @@ param(
     [string]$MobileVideo = "",
 
     [int]$Fps = 24,
-    [int]$Cols = 4,
+    [int]$Cols = 2,
     [int]$Rows = 2,
     [int]$DesktopWidth = 1920,
     [int]$DesktopHeight = 1080,
@@ -94,4 +94,5 @@ if ($Mode -eq "spritesheet") {
 }
 
 $Manifest | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $OutDir "manifest.json") -Encoding UTF8
+@{ fps = $Fps; frames = @() } | ConvertTo-Json | Set-Content (Join-Path $OutDir "hero-skyline.json") -Encoding UTF8
 Write-Host "Exported $Mode ($Codec) assets: desktop=${DesktopWidth}x${DesktopHeight}, mobile=${MobileWidth}x${MobileHeight}, totalFrames=$TotalFrames"

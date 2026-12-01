@@ -895,8 +895,24 @@ textarea {
     display: none;
   }
 
+  .site-header {
+    padding: max(14px, env(safe-area-inset-top)) 14px 10px;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .header-link {
+    font-size: 8px;
+    letter-spacing: 0.13em;
+    white-space: nowrap;
+  }
+
   .chapter-top {
-    padding-top: 7.5svh;
+    padding-top: 8.5svh;
   }
 
   .chapter-hero .eyebrow {
