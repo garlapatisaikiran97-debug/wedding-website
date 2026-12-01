@@ -1,11 +1,20 @@
 {
   "headers": [
     {
-      "source": "/frames/(.*)\\.(webp|jpg|json)",
+      "source": "/frames/(.*)\\.json",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/frames/(.*)\\.(webp|jpg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, must-revalidate"
         }
       ]
     }

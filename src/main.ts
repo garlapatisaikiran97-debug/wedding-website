@@ -9,6 +9,7 @@ import type { PlayerFrameEvent, PlayerProgress } from './engine/types';
 import { DialogController } from './ui/DialogController';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -133,7 +134,7 @@ function main(): void {
     }
     syncActiveChapterUI(current);
 
-    const fadeSpan = 0.045;
+    const fadeSpan = 0.028;
     chapterEls.forEach((el, idx) => {
       const start = chapters[idx].startRatio;
       const end = idx < chapters.length - 1 ? chapters[idx + 1].startRatio : 1.05;
@@ -142,12 +143,12 @@ function main(): void {
       if (staticMode) {
         opacity = idx === current ? 1 : 0;
       } else if (idx === 0) {
-        opacity = progress < end - fadeSpan ? 1 : 1 - smoothstep(end - fadeSpan, end, progress);
+        opacity = progress < end - fadeSpan ? 1 : 1 - smoothstep(end - fadeSpan, end - 0.004, progress);
       } else if (idx === chapters.length - 1) {
-        opacity = smoothstep(start - fadeSpan * 0.5, start + fadeSpan * 0.6, progress);
+        opacity = smoothstep(start + 0.004, start + fadeSpan, progress);
       } else {
-        const fadeIn = smoothstep(start - fadeSpan * 0.5, start + fadeSpan * 0.6, progress);
-        const fadeOut = 1 - smoothstep(end - fadeSpan, end, progress);
+        const fadeIn = smoothstep(start + 0.004, start + fadeSpan, progress);
+        const fadeOut = 1 - smoothstep(end - fadeSpan, end - 0.004, progress);
         opacity = Math.min(fadeIn, fadeOut);
       }
 
@@ -197,16 +198,22 @@ function main(): void {
 
   const player = new FramePlayer({
     canvas,
-    manifestUrl: '/frames/manifest.json',
-    skylineUrl: '/frames/hero-skyline.json',
-    posterUrl: '/frames/poster.jpg',
+    manifestUrl: '/frames/manifest.json?v=3',
+    skylineUrl: '/frames/hero-skyline.json?v=3',
+    posterUrl: '/frames/poster.jpg?v=3',
     staticMode,
     onProgress: updateLoader,
     onFrame: updateChapters,
   });
 
-  const getScrollDistance = (): number =>
-    Math.max(1, journeyEl.offsetHeight - window.innerHeight);
+  let activeTrigger: ScrollTrigger | null = null;
+
+  const getScrollDistance = (): number => {
+    if (activeTrigger) {
+      return Math.max(1, activeTrigger.end - activeTrigger.start);
+    }
+    return Math.max(1, journeyEl.offsetHeight - window.innerHeight);
+  };
 
   const goToChapter = (index: number) => {
     const chapters = WEDDING_DATA.chapters;
@@ -225,8 +232,9 @@ function main(): void {
       return;
     }
 
+    const startY = activeTrigger?.start ?? 0;
     window.scrollTo({
-      top: targetProgress * getScrollDistance(),
+      top: startY + targetProgress * getScrollDistance(),
       behavior: 'smooth',
     });
   };
@@ -256,7 +264,7 @@ function main(): void {
       const proxy = { progress: 0 };
       let lastP = 0;
 
-      gsap.to(proxy, {
+      const tween = gsap.to(proxy, {
         progress: 1,
         ease: 'none',
         scrollTrigger: {
@@ -272,6 +280,7 @@ function main(): void {
           player.setProgress(proxy.progress, dir);
         },
       });
+      activeTrigger = tween.scrollTrigger ?? null;
     };
 
     mm.add('(min-width: 700px)', () => {

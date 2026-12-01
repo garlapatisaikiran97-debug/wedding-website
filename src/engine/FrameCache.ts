@@ -49,7 +49,7 @@ export class FrameCache {
     this.variant = variant;
 
     if (manifest.mode === 'spritesheet') {
-      this.urls = variant.sheets ?? [];
+      this.urls = (variant.sheets ?? []).map((u) => `${u}?v=${manifest.totalFrames}`);
       this.cols = manifest.cols ?? 4;
       this.rows = manifest.rows ?? 2;
       this.perAsset = this.cols * this.rows;
@@ -57,7 +57,7 @@ export class FrameCache {
       this.lookBehindAssets = 3;
       this.maxDecoded = 16;
     } else {
-      this.urls = variant.frames ?? [];
+      this.urls = (variant.frames ?? []).map((u) => `${u}?v=${manifest.totalFrames}`);
       this.cols = 1;
       this.rows = 1;
       this.perAsset = 1;
@@ -157,6 +157,9 @@ export class FrameCache {
     const exactBitmap = this.decoded.get(assetIdx);
 
     if (exactBitmap) {
+      // Refresh LRU order on hit
+      this.decoded.delete(assetIdx);
+      this.decoded.set(assetIdx, exactBitmap);
       return this.sliceRef(exactBitmap, clamped, true);
     }
 
@@ -213,7 +216,16 @@ export class FrameCache {
 
     if (this.decoded.size > this.maxDecoded) {
       for (const [idx, bmp] of this.decoded.entries()) {
+        if (this.decoded.size <= this.maxDecoded) break;
         if (idx < minAsset - 1 || idx > maxAsset + 1) {
+          bmp.close();
+          this.decoded.delete(idx);
+        }
+      }
+      // If still over budget (e.g. rapid scrubbing), evict oldest LRU entries
+      for (const [idx, bmp] of this.decoded.entries()) {
+        if (this.decoded.size <= this.maxDecoded) break;
+        if (idx !== currentAsset) {
           bmp.close();
           this.decoded.delete(idx);
         }
